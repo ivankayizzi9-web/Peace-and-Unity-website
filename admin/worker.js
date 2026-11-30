@@ -123,10 +123,37 @@ function editor(title,action,body,s) {
   return shell(title,`<section class="card"><h1>${htmlEscape(title)}</h1><form method="post" action="${action}"><input type="hidden" name="csrf" value="${htmlEscape(s.csrf)}">${body}<button type="submit">Save changes</button></form></section>`,s);
 }
 async function sendReset(env,email,token) {
-  if (!env.RESEND_API_KEY) return false;
+  if (!env.RESEND_API_KEY) {
+    console.log("Password reset email not sent: RESEND_API_KEY is missing.");
+    return false;
+  }
+
   const base=(env.ADMIN_URL||"").replace(/\/$/,"");
-  if (!base) return false;
-  const resp=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.EMAIL_FROM||"Brighter Future Foundation <onboarding@resend.dev>",to:[email],subject:"Reset your admin password",html:`<p>A password reset was requested for your Brighter Future Foundation admin account.</p><p><a href="${base}/reset-password?token=${encodeURIComponent(token)}">Reset password</a></p><p>This link expires in 30 minutes. If you did not request this, ignore this email.</p>`})});
+
+  if (!base) {
+    console.log("Password reset email not sent: ADMIN_URL is missing.");
+    return false;
+  }
+
+  const resp=await fetch("https://api.resend.com/emails",{
+    method:"POST",
+    headers:{
+      Authorization:"Bearer "+env.RESEND_API_KEY,
+      "Content-Type":"application/json"
+    },
+    body:JSON.stringify({
+      from:env.EMAIL_FROM||"Brighter Future Foundation <onboarding@resend.dev>",
+      to:[email],
+      subject:"Reset your admin password",
+      html:`<p>A password reset was requested for your Brighter Future Foundation admin account.</p><p><a href="${base}/reset-password?token=${encodeURIComponent(token)}">Reset password</a></p><p>This link expires in 30 minutes. If you did not request this, ignore this email.</p>`
+    })
+  });
+
+  const responseText=await resp.text();
+
+  console.log("Resend response status:",resp.status);
+  console.log("Resend response body:",responseText);
+
   return resp.ok;
 }
 async function handle(req,env) {
